@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: workflow-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/worksphere_workflow}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:d29ya3NwaGVyZS1kZXYtand0LXNlY3JldC1rZXktbXVzdC1iZS1hdC1sZWFzdC0zMi1ieXRlcw==}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+grpc:
+  client:
+    notification-service:
+      address: ${NOTIFICATION_GRPC_ADDRESS:static://localhost:9090}
+      negotiation-type: plaintext
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
