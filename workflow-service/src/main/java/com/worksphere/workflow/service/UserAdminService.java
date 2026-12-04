@@ -1,6 +1,7 @@
 package com.worksphere.workflow.service;
 
 import com.worksphere.workflow.domain.entity.User;
+import com.worksphere.workflow.domain.enums.AuditAction;
 import com.worksphere.workflow.domain.enums.Role;
 import com.worksphere.workflow.dto.user.CreateUserRequest;
 import com.worksphere.workflow.dto.user.UpdateUserRoleRequest;
@@ -21,14 +22,20 @@ public class UserAdminService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditLogService auditLogService;
 
-    public UserAdminService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserAdminService(
+        UserRepository userRepository,
+        PasswordEncoder passwordEncoder,
+        AuditLogService auditLogService
+    ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
-    public UserResponse createUser(UUID organizationId, CreateUserRequest request) {
+    public UserResponse createUser(UUID organizationId, UUID actorUserId, CreateUserRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException("Email address is already registered");
@@ -42,7 +49,16 @@ public class UserAdminService {
             request.role(),
             request.department() != null ? request.department().trim() : null
         );
-        return UserResponse.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        auditLogService.record(
+            organizationId,
+            actorUserId,
+            AuditAction.USER_CREATED,
+            "USER",
+            saved.getId(),
+            "Created user %s with role %s".formatted(saved.getEmail(), saved.getRole())
+        );
+        return UserResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
@@ -82,7 +98,17 @@ public class UserAdminService {
             throw new BadRequestException("Admins cannot demote their own account");
         }
 
+        Role previousRole = user.getRole();
         user.setRole(request.role());
-        return UserResponse.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        auditLogService.record(
+            organizationId,
+            actorUserId,
+            AuditAction.USER_ROLE_UPDATED,
+            "USER",
+            saved.getId(),
+            "Updated role for %s from %s to %s".formatted(saved.getEmail(), previousRole, saved.getRole())
+        );
+        return UserResponse.from(saved);
     }
 }

@@ -40,7 +40,11 @@ public class UserController {
         @AuthenticationPrincipal AuthenticatedUser currentUser,
         @Valid @RequestBody CreateUserRequest request
     ) {
-        UserResponse created = userAdminService.createUser(currentUser.getOrganizationId(), request);
+        UserResponse created = userAdminService.createUser(
+            currentUser.getOrganizationId(),
+            currentUser.getUserId(),
+            request
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 

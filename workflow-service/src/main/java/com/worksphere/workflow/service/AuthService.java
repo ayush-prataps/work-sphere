@@ -2,6 +2,7 @@ package com.worksphere.workflow.service;
 
 import com.worksphere.workflow.domain.entity.Organization;
 import com.worksphere.workflow.domain.entity.User;
+import com.worksphere.workflow.domain.enums.AuditAction;
 import com.worksphere.workflow.domain.enums.Role;
 import com.worksphere.workflow.dto.auth.AuthResponse;
 import com.worksphere.workflow.dto.auth.LoginRequest;
@@ -27,17 +28,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuditLogService auditLogService;
 
     public AuthService(
         OrganizationRepository organizationRepository,
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
-        JwtService jwtService
+        JwtService jwtService,
+        AuditLogService auditLogService
     ) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -67,6 +71,15 @@ public class AuthService {
         ));
 
         String token = jwtService.generateToken(admin);
+        auditLogService.record(
+            organization.getId(),
+            admin.getId(),
+            AuditAction.ORGANIZATION_REGISTERED,
+            "ORGANIZATION",
+            organization.getId(),
+            "Registered organization '%s' with admin %s".formatted(organization.getName(), admin.getEmail())
+        );
+
         return new AuthResponse(
             token,
             "Bearer",
