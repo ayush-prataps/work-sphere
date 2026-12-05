@@ -12,6 +12,7 @@ import com.worksphere.workflow.exception.BadRequestException;
 import com.worksphere.workflow.exception.InvalidWorkflowStateException;
 import com.worksphere.workflow.exception.ResourceNotFoundException;
 import com.worksphere.workflow.exception.UnauthorizedTenantAccessException;
+import com.worksphere.workflow.grpc.NotificationGrpcClient;
 import com.worksphere.workflow.repository.UserRepository;
 import com.worksphere.workflow.repository.WorkflowRequestRepository;
 import com.worksphere.workflow.security.AuthenticatedUser;
@@ -27,15 +28,18 @@ public class WorkflowRequestService {
     private final WorkflowRequestRepository workflowRequestRepository;
     private final UserRepository userRepository;
     private final AuditLogService auditLogService;
+    private final NotificationGrpcClient notificationGrpcClient;
 
     public WorkflowRequestService(
         WorkflowRequestRepository workflowRequestRepository,
         UserRepository userRepository,
-        AuditLogService auditLogService
+        AuditLogService auditLogService,
+        NotificationGrpcClient notificationGrpcClient
     ) {
         this.workflowRequestRepository = workflowRequestRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
+        this.notificationGrpcClient = notificationGrpcClient;
     }
 
     @Transactional
@@ -69,6 +73,15 @@ public class WorkflowRequestService {
             "WORKFLOW_REQUEST",
             saved.getId(),
             "Submitted %s request assigned to manager %s".formatted(saved.getRequestType(), assignedManager.getEmail())
+        );
+
+        notificationGrpcClient.sendNotification(
+            organizationId,
+            assignedManager.getId(),
+            saved.getId(),
+            "REQUEST_SUBMITTED",
+            "New %s request assigned".formatted(saved.getRequestType()),
+            "Request '%s' is awaiting your review.".formatted(saved.getTitle())
         );
 
         return WorkflowRequestResponse.from(saved);
@@ -143,6 +156,16 @@ public class WorkflowRequestService {
             "WORKFLOW_REQUEST",
             saved.getId(),
             "Request marked %s".formatted(saved.getStatus())
+        );
+
+        String eventType = saved.getStatus() == RequestStatus.APPROVED ? "REQUEST_APPROVED" : "REQUEST_REJECTED";
+        notificationGrpcClient.sendNotification(
+            actor.getOrganizationId(),
+            saved.getRequesterId(),
+            saved.getId(),
+            eventType,
+            "Workflow request %s".formatted(saved.getStatus().name().toLowerCase()),
+            "Your request '%s' was %s.".formatted(saved.getTitle(), saved.getStatus().name().toLowerCase())
         );
 
         return WorkflowRequestResponse.from(saved);
